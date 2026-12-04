@@ -1,0 +1,107 @@
+{
+  "manifestVersion": 1,
+  "id": "namsiz.opencode-gateway",
+  "name": {
+    "default": "OpenCode Free Gateway",
+    "zh-CN": "OpenCode 免费网关"
+  },
+  "version": "0.1.0",
+  "publisher": "namsiz",
+  "repository": "https://github.com/Namsiz/opencode-gateway",
+  "description": {
+    "default": "Runs an OpenAI-compatible gateway for OpenCode free-tier models inside the container, registers it as a provider, and keeps the model list in sync. Includes a sidebar panel for status, logs and proxy settings.",
+    "zh-CN": "在容器内运行 OpenCode 免费模型的 OpenAI 兼容网关，自动注册为提供商并同步模型；侧栏可查看状态、日志与代理设置。"
+  },
+  "license": "MIT",
+  "icon": "icons/icon.png",
+  "engines": {
+    "pluginApi": "^1.0.0"
+  },
+  "runtime": {
+    "type": "javascript",
+    "entry": "dist/main.cjs",
+    "resident": true,
+    "dependencies": {
+      "tool": "npm",
+      "file": "package.json"
+    }
+  },
+  "contributes": {
+    "configPage": "dist/pages/config.html",
+    "providers": [
+      {
+        "id": "opencode",
+        "name": {
+          "default": "OpenCode Free Gateway",
+          "zh-CN": "OpenCode 免费网关"
+        },
+        "description": {
+          "default": "Local OpenAI-compatible gateway on 127.0.0.1:5200 exposing OpenCode free-tier models.",
+          "zh-CN": "本机 127.0.0.1:5200 的 OpenAI 兼容网关，提供 OpenCode 免费模型。"
+        },
+        "format": "openai",
+        "baseUrl": "http://127.0.0.1:5200/v1"
+      }
+    ],
+    "hooks": [
+      {
+        "id": "boot",
+        "event": "app.started",
+        "handler": "hooks.boot"
+      }
+    ],
+    "uiEntries": [
+      {
+        "id": "opencode-panel",
+        "title": {
+          "default": "OpenCode Gateway",
+          "zh-CN": "OpenCode 网关"
+        },
+        "slot": "drawer.footer",
+        "page": "dist/pages/config.html",
+        "icon": "cloud"
+      }
+    ],
+    "tools": [
+      {
+        "id": "status",
+        "title": {
+          "default": "OpenCode gateway status",
+          "zh-CN": "OpenCode 网关状态"
+        },
+        "description": {
+          "default": "Show whether the gateway is running, its base URL, model count, transport and last error.",
+          "zh-CN": "查看网关运行状态、接口地址、模型数量、传输方式与最近一次错误。"
+        },
+        "inputSchema": "schemas/status.input.json",
+        "handler": "tools.status"
+      },
+      {
+        "id": "restart",
+        "title": {
+          "default": "Restart OpenCode gateway",
+          "zh-CN": "重启 OpenCode 网关"
+        },
+        "description": {
+          "default": "Restart the gateway process and refresh the provider model list.",
+          "zh-CN": "重启网关进程并刷新提供商模型列表。"
+        },
+        "inputSchema": "schemas/restart.input.json",
+        "handler": "tools.restart"
+      },
+      {
+        "id": "models",
+        "title": {
+          "default": "Sync OpenCode models",
+          "zh-CN": "同步 OpenCode 模型"
+        },
+        "description": {
+          "default": "Fetch the current free-model list and add any missing models to the provider.",
+          "zh-CN": "拉取当前免费模型列表，把新增模型补进提供商。"
+        },
+        "inputSchema": "schemas/models.input.json",
+        "handler": "tools.models"
+      }
+    ]
+  }
+}
