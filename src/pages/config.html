@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <title>OpenCode 网关</title>
+  <link rel="stylesheet" href="/__aicode/theme.css">
+  <link rel="stylesheet" href="./assets/config.css">
+</head>
+<body>
+  <main class="ocg">
+    <section class="card">
+      <div class="head">
+        <h1>OpenCode 免费网关</h1>
+        <span id="state" class="badge">读取中</span>
+      </div>
+      <p id="summary" class="muted">正在读取状态…</p>
+      <p id="warning" class="warning" hidden></p>
+      <div class="actions">
+        <button id="start" type="button">启动</button>
+        <button id="stop" type="button">停止</button>
+        <button id="restart" type="button">重启</button>
+        <button id="refresh" type="button" class="ghost">刷新</button>
+        <button id="copy" type="button" class="ghost">复制地址</button>
+      </div>
+    </section>
+
+    <section class="card">
+      <h2>设置</h2>
+      <label class="check">
+        <input id="autoStart" type="checkbox">
+        <span>随 App 启动</span>
+      </label>
+      <div class="row2">
+        <label class="field">
+          <span>监听端口</span>
+          <input id="port" type="number" min="1024" max="65535" step="1" inputmode="numeric">
+        </label>
+        <label class="field">
+          <span>上游 API 地址</span>
+          <input id="upstream" type="text" autocomplete="off" spellcheck="false"
+                 placeholder="https://opencode.ai/inference/v1（免费）或 https://opencode.ai/zen/v1（带 Key）">
+        </label>
+      </div>
+      <label class="field">
+        <span>上游 API Key（可选）<span id="keyBadge" class="muted"></span></span>
+        <input id="upstreamKey" type="password" autocomplete="off" spellcheck="false"
+               placeholder="留空使用免费通道；带 Key 时上游地址改为 https://opencode.ai/zen/v1">
+      </label>
+      <label class="check">
+        <input id="clearUpstreamKey" type="checkbox">
+        <span>清除已保存的 Key</span>
+      </label>
+      <label class="field">
+        <span>代理（留空直连）</span>
+        <input id="proxy" type="text" autocomplete="off" spellcheck="false"
+               placeholder="http://127.0.0.1:7890 或 socks5h://127.0.0.1:1080">
+      </label>
+      <div class="actions">
+        <button id="save" type="button">保存</button>
+        <span id="saveHint" class="muted"></span>
+      </div>
+    </section>
+
+    <section class="card">
+      <div class="head">
+        <h2>依赖</h2>
+        <span id="depState" class="badge">检测中</span>
+      </div>
+      <p id="depDetail" class="muted"></p>
+      <pre id="depOutput" class="log" hidden></pre>
+      <div class="actions">
+        <button id="depRefresh" type="button" class="ghost small">重新检测</button>
+        <button id="depInstall" type="button" class="small">安装依赖</button>
+        <span id="depHint" class="muted"></span>
+      </div>
+    </section>
+
+    <section class="card">
+      <div class="head">
+        <h2>模型 <span id="modelCount" class="muted"></span></h2>
+        <button id="sync" type="button" class="ghost small">同步到提供商</button>
+      </div>
+      <div id="models" class="models"><span class="muted">尚未获取</span></div>
+      <p id="modelHint" class="muted"></p>
+    </section>
+
+    <section class="card">
+      <div class="head">
+        <h2>日志</h2>
+        <span id="transport" class="muted"></span>
+      </div>
+      <pre id="log" class="log">（暂无日志）</pre>
+    </section>
+  </main>
+
+  <script src="/__aicode/aicode.js"></script>
+  <script src="./assets/config.js"></script>
+</body>
+</html>
