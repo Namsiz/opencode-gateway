@@ -1,0 +1,8 @@
+node_modules/
+lib/
+dist/
+._upstream/
+.ocg/
+logs/
+*.log
+*.zip
