@@ -32,21 +32,21 @@
         <input id="autoStart" type="checkbox">
         <span>随 App 启动</span>
       </label>
-      <div class="row2">
-        <label class="field">
-          <span>监听端口</span>
-          <input id="port" type="number" min="1024" max="65535" step="1" inputmode="numeric">
-        </label>
-        <label class="field">
-          <span>上游 API 地址</span>
-          <input id="upstream" type="text" autocomplete="off" spellcheck="false"
-                 placeholder="https://opencode.ai/inference/v1（免费）或 https://opencode.ai/zen/v1（带 Key）">
-        </label>
-      </div>
+      <label class="field">
+        <span>监听端口</span>
+        <input id="port" type="number" min="1024" max="65535" step="1" inputmode="numeric">
+      </label>
+      <label class="field">
+        <span>上游 API 地址</span>
+        <input id="upstream" type="text" autocomplete="off" spellcheck="false"
+               placeholder="https://opencode.ai/inference/v1">
+        <span class="hint">带 API Key 时改为 https://opencode.ai/zen/v1</span>
+      </label>
       <label class="field">
         <span>上游 API Key（可选）<span id="keyBadge" class="muted"></span></span>
         <input id="upstreamKey" type="password" autocomplete="off" spellcheck="false"
-               placeholder="留空使用免费通道；带 Key 时上游地址改为 https://opencode.ai/zen/v1">
+               placeholder="留空使用免费通道">
+        <span class="hint">Key 存在宿主加密存储里；填了 Key 必须用 zen 的上游地址</span>
       </label>
       <label class="check">
         <input id="clearUpstreamKey" type="checkbox">
@@ -55,7 +55,8 @@
       <label class="field">
         <span>代理（留空直连）</span>
         <input id="proxy" type="text" autocomplete="off" spellcheck="false"
-               placeholder="http://127.0.0.1:7890 或 socks5h://127.0.0.1:1080">
+               placeholder="http://127.0.0.1:7890">
+        <span class="hint">支持 http(s) / socks5(h)，多个用逗号分隔</span>
       </label>
       <div class="actions">
         <button id="save" type="button">保存</button>

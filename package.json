@@ -1,6 +1,6 @@
 {
   "name": "opencode-local-gateway",
-  "version": "0.1.0",
+  "version": "0.1.3",
   "private": true,
   "type": "module",
   "description": "OpenAI-compatible local gateway for OpenCode free-tier models, derived from dsh-opencode-bridge.",

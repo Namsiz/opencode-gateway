@@ -54,6 +54,7 @@ body {
   display: flex;
   align-items: center;
   justify-content: space-between;
+  flex-wrap: wrap;
   gap: 8px;
 }
 
@@ -91,7 +92,13 @@ button {
   border-radius: 8px;
   padding: 7px 14px;
   font-size: 13px;
+  white-space: nowrap;
   cursor: pointer;
+}
+
+.actions button {
+  flex: 1 1 84px;
+  min-width: 0;
 }
 
 button.ghost {
@@ -116,8 +123,18 @@ button:disabled { opacity: 0.5; cursor: default; }
   border-radius: 8px;
   background: var(--ocg-bg);
   color: var(--ocg-fg);
-  padding: 8px 10px;
-  font-size: 13px;
+  padding: 9px 10px;
+  width: 100%;
+  min-width: 0;
+  /* 16px keeps mobile WebViews from zooming on focus. */
+  font-size: 16px;
+}
+
+.hint {
+  color: var(--ocg-muted);
+  font-size: 11px;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
 }
 
 .row2 {
@@ -127,7 +144,8 @@ button:disabled { opacity: 0.5; cursor: default; }
 }
 
 .row2 .field {
-  flex: 1 1 180px;
+  flex: 1 1 150px;
+  min-width: 0;
 }
 
 .check {
@@ -146,7 +164,11 @@ button:disabled { opacity: 0.5; cursor: default; }
   color: var(--ocg-warn);
   font-size: 12px;
   white-space: pre-line;
-  word-break: break-word;
+  overflow-wrap: anywhere;
+}
+
+#summary {
+  overflow-wrap: anywhere;
 }
 
 .models {
@@ -176,4 +198,37 @@ button:disabled { opacity: 0.5; cursor: default; }
   font: 11px/1.5 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   white-space: pre-wrap;
   word-break: break-word;
+}
+
+@media (max-width: 430px) {
+  .ocg {
+    padding: 10px 10px 28px;
+    gap: 10px;
+  }
+
+  .card {
+    padding: 12px;
+    border-radius: 10px;
+  }
+
+  h1 { font-size: 15px; }
+
+  .actions {
+    margin-top: 10px;
+    gap: 6px;
+  }
+
+  .actions button {
+    flex: 1 1 30%;
+    padding: 8px 6px;
+    white-space: normal;
+  }
+
+  .actions .muted {
+    flex: 1 1 100%;
+  }
+
+  .field { margin-top: 10px; }
+
+  .log { max-height: 200px; }
 }

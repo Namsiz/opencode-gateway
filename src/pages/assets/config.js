@@ -57,6 +57,7 @@
     setBadge(s.state);
     $('summary').textContent = [
       s.baseUrl,
+      s.observedUrl ? '宿主请求 ' + s.observedUrl : '',
       '模型 ' + (s.modelCount || 0),
       s.transport ? '传输 ' + s.transport : '传输未知',
       'Node ' + s.node,
@@ -76,7 +77,7 @@
       warnings.push('已配置上游 Key，但上游地址仍是免费通道。请把「上游 API 地址」改为 https://opencode.ai/zen/v1 并重启网关，否则 Key 不会生效。');
     }
     if (s.running && !s.addressMatches) {
-      warnings.push('当前监听端口 ' + s.port + '，但清单登记的提供商端口是 ' + s.manifestPort + '。宿主不提供运行时修改提供商地址的接口：请到「设置 → 提供商 → OpenCode 免费网关」把 Base URL 改为 ' + s.baseUrl + '（可点「复制地址」）。');
+      warnings.push('当前监听端口 ' + s.port + '，与清单登记的 ' + s.manifestPort + ' 不同。请到「设置 → 提供商 → OpenCode 免费网关」把 Base URL 改成 ' + s.baseUrl + '；宿主第一次请求到达后，这里会自动收起。');
     }
     if (s.running && s.transport === 'fetch') {
       warnings.push('当前是普通 fetch 传输，免费模型大概率返回 429。请先在下方「依赖」里安装 wreq-js，再重启网关。');

@@ -18,6 +18,10 @@ export const rt = {
   /** Port and upstream the running child was started with. */
   port: 0,
   upstream: '',
+  /** /v1 requests seen by the running gateway; proves the provider points here. */
+  servedRequests: 0,
+  /** Host header of the last provider request: the address it was sent to. */
+  observedHost: '',
   /** Whether an upstream API key is stored in host.secrets; null = not read yet. */
   hasUpstreamKey: null as boolean | null,
   /** Whether the host still has this plugin's provider entry. */

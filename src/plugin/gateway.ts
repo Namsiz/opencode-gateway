@@ -10,6 +10,7 @@ import { spawn } from 'node:child_process'
 import fs from 'node:fs'
 import fsp from 'node:fs/promises'
 import http from 'node:http'
+import net from 'node:net'
 import path from 'node:path'
 import { hostCall } from '@jieapi/plugin-sdk'
 import {
@@ -93,7 +94,11 @@ function probe(pathname: string, timeoutMs: number): Promise<ProbeResult> {
         port: rt.port || DEFAULT_PORT,
         path: pathname,
         method: 'GET',
-        headers: { authorization: `Bearer ${LOCAL_API_KEY}` },
+        headers: {
+          authorization: `Bearer ${LOCAL_API_KEY}`,
+          // Keep the plugin's own model refresh out of the traffic counter.
+          'x-ocg-internal': '1',
+        },
         timeout: timeoutMs,
       },
       (res) => {
@@ -109,6 +114,79 @@ function probe(pathname: string, timeoutMs: number): Promise<ProbeResult> {
     req.on('error', (error) => resolve({ ok: false, status: 0, body: '', error: errorText(error) }))
     req.end()
   })
+}
+
+/** True when nothing is listening on the port (ECONNREFUSED). */
+function portFree(port: number, timeoutMs: number): Promise<boolean> {
+  return new Promise((resolve) => {
+    const socket = net.connect({ host: HOST, port })
+    let settled = false
+    const done = (free: boolean): void => {
+      if (settled) return
+      settled = true
+      socket.destroy()
+      resolve(free)
+    }
+    socket.setTimeout(timeoutMs)
+    socket.once('connect', () => done(false))
+    socket.once('timeout', () => done(false))
+    socket.once('error', (error: Error) => done((error as NodeJS.ErrnoException).code === 'ECONNREFUSED'))
+  })
+}
+
+async function waitPortFree(port: number, timeoutMs: number): Promise<boolean> {
+  const deadline = Date.now() + timeoutMs
+  while (Date.now() < deadline) {
+    if (await portFree(port, 400)) return true
+    await delay(200)
+  }
+  return false
+}
+
+/**
+ * Kills gateway processes started from this plugin directory.
+ *
+ * An orphan can survive when the host SIGKILLs the plugin runtime; it then holds
+ * the fixed port and every restart reports EADDRINUSE. Matching the child
+ * command line keeps the cleanup scoped to this plugin instead of whatever else
+ * happens to listen on the port.
+ */
+function killStrayGateways(): number[] {
+  if (process.platform !== 'linux') return []
+  let entries: string[] = []
+  try { entries = fs.readdirSync('/proc') } catch { return [] }
+  const pids: number[] = []
+  for (const entry of entries) {
+    if (!/^\d+$/.test(entry)) continue
+    const pid = Number(entry)
+    if (pid === process.pid) continue
+    try {
+      const cmdline = fs.readFileSync(`/proc/${pid}/cmdline`, 'utf8')
+      // Match the current entry path or the shared data dir: an orphan from a
+      // previous plugin version lives under a different directory.
+      if (!cmdline.includes(GATEWAY_ENTRY) && !cmdline.includes(GATEWAY_DIR)) continue
+      process.kill(pid, 'SIGKILL')
+      pids.push(pid)
+    } catch { /* gone, or not ours */ }
+  }
+  return pids
+}
+
+/** Frees the port from our own orphan first; only foreign listeners are fatal. */
+async function ensurePortAvailable(port: number): Promise<void> {
+  if (await portFree(port, 600)) return
+
+  const killed = killStrayGateways()
+  if (killed.length > 0) {
+    appendLog(`\n清理残留网关进程：${killed.join(', ')}\n`)
+    if (await waitPortFree(port, 4000)) return
+  }
+
+  const health = await probe('/healthz', 800)
+  if (health.ok && health.body.includes('"status":"ok"') && health.body.includes('"version"')) {
+    throw new Error(`端口 ${port} 被本插件残留的网关占用，自动结束失败；请在容器里手动结束该进程`)
+  }
+  throw new Error(`端口 ${port} 已被其他服务占用，请在插件页换一个端口`)
 }
 
 async function fetchModels(force: boolean): Promise<string[]> {
@@ -261,7 +339,10 @@ export interface StatusPayload {
   port: number
   configuredPort: number
   manifestPort: number
+  /** Address the last provider request was sent to, read from its Host header. */
+  observedUrl: string | null
   addressMatches: boolean
+  servedRequests: number
   upstream: string
   activeUpstream: string
   freeUpstream: string
@@ -295,7 +376,14 @@ export async function statusPayload(): Promise<StatusPayload> {
   if (running) {
     const result = await probe('/healthz', 1500)
     health = result.ok ? 'ok' : result.error ?? `HTTP ${result.status}`
-    if (result.ok) await fetchModels(false)
+    if (result.ok) {
+      try {
+        const parsed = JSON.parse(result.body) as { requests?: unknown; lastHost?: unknown }
+        if (typeof parsed.requests === 'number') rt.servedRequests = parsed.requests
+        if (typeof parsed.lastHost === 'string') rt.observedHost = parsed.lastHost
+      } catch { /* not our gateway */ }
+      await fetchModels(false)
+    }
   }
   return {
     state: running ? (rt.phase === 'starting' ? 'starting' : 'running') : rt.phase === 'error' ? 'error' : 'stopped',
@@ -306,7 +394,10 @@ export async function statusPayload(): Promise<StatusPayload> {
     port,
     configuredPort: settings.port,
     manifestPort: MANIFEST_PORT,
-    addressMatches: port === MANIFEST_PORT,
+    observedUrl: rt.observedHost ? `http://${rt.observedHost}/v1` : null,
+    // Traffic is proof: if the provider points elsewhere, nothing reaches us.
+    addressMatches: port === MANIFEST_PORT || (running && rt.servedRequests > 0),
+    servedRequests: rt.servedRequests,
     upstream: settings.upstream,
     activeUpstream,
     freeUpstream: DEFAULT_UPSTREAM,
@@ -382,6 +473,18 @@ export async function startService(): Promise<{ ok: true; alreadyRunning?: boole
   void syncProviderKey()
   rt.port = settings.port
   rt.upstream = settings.upstream
+  rt.servedRequests = 0
+  rt.observedHost = ''
+
+  try {
+    await ensurePortAvailable(settings.port)
+  } catch (error) {
+    rt.desiredRunning = false
+    rt.phase = 'error'
+    rt.lastError = errorText(error)
+    throw error
+  }
+
   rt.desiredRunning = true
   rt.restartAttempts = 0
   rt.phase = 'starting'
@@ -448,7 +551,7 @@ export async function startService(): Promise<{ ok: true; alreadyRunning?: boole
     try { child.kill('SIGTERM') } catch { /* already gone */ }
     rt.phase = 'error'
     if (rt.logTail.includes('EADDRINUSE')) {
-      rt.lastError = `端口 ${settings.port} 已被占用，请在插件页换一个端口（改完还要同步修改提供商 Base URL）`
+      rt.lastError = `端口 ${settings.port} 在启动瞬间被占用，请重试或换一个端口`
     } else if (rt.child) {
       rt.lastError = `网关 ${READY_TIMEOUT_MS / 1000} 秒内未就绪`
     } else {
@@ -469,6 +572,8 @@ export async function stopService(): Promise<{ ok: true; status: StatusPayload }
   rt.desiredRunning = false
   resetModels()
   rt.transport = null
+  rt.servedRequests = 0
+  rt.observedHost = ''
   const child = rt.child
   if (!child) {
     rt.phase = 'stopped'

@@ -278,8 +278,15 @@ async function handleChat(
       request: requestId,
       status: failure.status,
       code: failure.code,
+      message: failure.message.slice(0, 300),
     })
-    sendError(res, new GatewayError(failure.message, {
+    // The free lane sometimes answers "only available in OpenCode" during peak
+    // hours; it is upstream policy, so make the reason explicit for the client.
+    const restricted = /only\s+(?:be\s+)?(?:available|usable)\s+(?:in|for|to|within)\s+opencode|opencode[- ]only/i.test(failure.message)
+    const message = restricted
+      ? `${failure.message} (OpenCode 免费通道的高峰期限流，稍后重试或配置自己的 API Key)`
+      : failure.message
+    sendError(res, new GatewayError(message, {
       status: failure.status,
       type: 'upstream_error',
       code: failure.code,
@@ -405,6 +412,13 @@ async function handleModels(res: http.ServerResponse, deps: GatewayDeps): Promis
 
 export function createGatewayServer(deps: GatewayDeps): http.Server {
   const { config, logger } = deps
+  // Traffic counters are the only way the plugin can tell whether the provider
+  // entry actually points at this listener (the host never exposes baseUrl).
+  let requests = 0
+  let lastRequestAt = 0
+  // The host sends requests to whatever address the provider entry holds, so the
+  // last Host header is the closest thing to reading that address back.
+  let lastHost = ''
 
   const server = http.createServer((req, res) => {
     const method = req.method ?? 'GET'
@@ -423,8 +437,14 @@ export function createGatewayServer(deps: GatewayDeps): http.Server {
       return
     }
 
+    if (path.startsWith('/v1') && req.headers['x-ocg-internal'] !== '1') {
+      requests += 1
+      lastRequestAt = Date.now()
+      if (typeof req.headers.host === 'string') lastHost = req.headers.host
+    }
+
     if (method === 'GET' && (path === '/healthz' || path === '/health')) {
-      sendJson(res, 200, { status: 'ok', version: GATEWAY_VERSION })
+      sendJson(res, 200, { status: 'ok', version: GATEWAY_VERSION, requests, lastRequestAt, lastHost })
       return
     }
 
